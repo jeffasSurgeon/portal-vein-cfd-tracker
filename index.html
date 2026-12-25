@@ -1,0 +1,2380 @@
+<!doctype html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <meta name="referrer" content="no-referrer" />
+  <title>肝門靜脈移植後血流 CFD 模擬與病人整理系統</title>
+  <style>
+    :root {
+      color-scheme: dark;
+      --bg: #07111a;
+      --panel: #0d1b28;
+      --panel-2: #122436;
+      --panel-3: #172e44;
+      --border: #243e56;
+      --border-soft: rgba(148, 190, 224, 0.14);
+      --text: #eaf3fa;
+      --muted: #93acc2;
+      --teal: #18c3b8;
+      --teal-soft: rgba(24, 195, 184, 0.14);
+      --blue: #3b9eff;
+      --green: #22c55e;
+      --green-bg: rgba(34, 197, 94, 0.12);
+      --green-border: rgba(34, 197, 94, 0.38);
+      --amber: #f59e0b;
+      --amber-bg: rgba(245, 158, 11, 0.12);
+      --amber-border: rgba(245, 158, 11, 0.42);
+      --red: #ef4444;
+      --red-bg: rgba(239, 68, 68, 0.12);
+      --red-border: rgba(239, 68, 68, 0.42);
+      --radius: 14px;
+      --radius-sm: 10px;
+      --shadow: 0 18px 42px rgba(0, 0, 0, 0.35);
+      --font: "Noto Sans TC", "PingFang TC", "Microsoft JhengHei", system-ui, -apple-system, sans-serif;
+      --mono: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+    }
+
+    * { box-sizing: border-box; }
+    html, body {
+      margin: 0;
+      padding: 0;
+      background: radial-gradient(circle at 12% 0%, #0e2638 0%, var(--bg) 42%);
+      color: var(--text);
+      font-family: var(--font);
+      min-height: 100vh;
+      line-height: 1.5;
+    }
+
+    a { color: var(--teal); text-decoration: none; }
+    a:hover { text-decoration: underline; }
+    button, input, select, textarea { font: inherit; color: inherit; }
+
+    .hidden { display: none !important; }
+
+    /* Lock Screen */
+    .lock-overlay {
+      position: fixed;
+      inset: 0;
+      z-index: 1000;
+      display: grid;
+      place-items: center;
+      padding: 24px;
+      background:
+        radial-gradient(circle at 50% 15%, rgba(24, 195, 184, 0.18), transparent 45%),
+        linear-gradient(160deg, #061019, #0a1926 55%, #060f17);
+    }
+    .lock-card {
+      width: min(440px, 100%);
+      background: rgba(13, 27, 40, 0.94);
+      border: 1px solid var(--border);
+      border-radius: 20px;
+      padding: 32px 28px;
+      box-shadow: var(--shadow);
+      backdrop-filter: blur(12px);
+    }
+    .brand-icon {
+      width: 48px;
+      height: 48px;
+      border-radius: 14px;
+      background: linear-gradient(135deg, #16b8ad, #0f7f8c);
+      display: grid;
+      place-items: center;
+      flex-shrink: 0;
+      box-shadow: 0 8px 20px rgba(24, 195, 184, 0.28);
+    }
+    .lock-header {
+      display: flex;
+      gap: 14px;
+      align-items: center;
+      margin-bottom: 18px;
+    }
+    .lock-header h1 {
+      margin: 0;
+      font-size: 1.25rem;
+      line-height: 1.3;
+    }
+    .lock-header p {
+      margin: 4px 0 0;
+      color: var(--muted);
+      font-size: 0.85rem;
+    }
+    .lock-note {
+      background: rgba(245, 158, 11, 0.1);
+      border: 1px solid rgba(245, 158, 11, 0.35);
+      border-radius: var(--radius-sm);
+      padding: 10px 12px;
+      font-size: 0.82rem;
+      color: #fde68a;
+      margin: 14px 0 18px;
+    }
+    .lock-form label {
+      display: block;
+      font-size: 0.86rem;
+      color: var(--muted);
+      margin-bottom: 6px;
+    }
+    .lock-input-row {
+      display: flex;
+      gap: 8px;
+    }
+    .lock-input-row input {
+      flex: 1;
+      background: #08131e;
+      border: 1px solid var(--border);
+      border-radius: var(--radius-sm);
+      padding: 10px 12px;
+      font-family: var(--mono);
+      letter-spacing: 0.08em;
+      font-size: 1rem;
+    }
+    .lock-input-row input:focus {
+      outline: 2px solid var(--teal);
+      outline-offset: 1px;
+    }
+    .lock-error {
+      color: #fca5a5;
+      font-size: 0.84rem;
+      margin-top: 8px;
+      min-height: 1.2em;
+    }
+
+    /* Buttons */
+    .btn {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 6px;
+      border: 1px solid var(--border);
+      background: var(--panel-2);
+      color: var(--text);
+      padding: 8px 14px;
+      border-radius: var(--radius-sm);
+      font-size: 0.88rem;
+      font-weight: 500;
+      cursor: pointer;
+      transition: background 0.15s ease, border-color 0.15s ease, transform 0.1s ease;
+      white-space: nowrap;
+    }
+    .btn:hover { background: var(--panel-3); border-color: #365978; }
+    .btn:active { transform: translateY(1px); }
+    .btn-primary {
+      background: linear-gradient(135deg, #16b8ad, #0d8d8c);
+      border-color: rgba(24, 195, 184, 0.7);
+      color: #041b1e;
+      font-weight: 700;
+    }
+    .btn-primary:hover {
+      background: linear-gradient(135deg, #21cfc3, #11a1a0);
+      border-color: #5eead4;
+    }
+    .btn-danger {
+      background: rgba(239, 68, 68, 0.14);
+      border-color: rgba(239, 68, 68, 0.45);
+      color: #fecaca;
+    }
+    .btn-danger:hover { background: rgba(239, 68, 68, 0.25); }
+    .btn-sm { padding: 5px 10px; font-size: 0.8rem; border-radius: 8px; }
+    .btn.active {
+      background: var(--teal-soft);
+      border-color: var(--teal);
+      color: #8df5ee;
+    }
+
+    /* App Shell */
+    .app-shell {
+      max-width: 1360px;
+      margin: 0 auto;
+      padding: 18px 20px 56px;
+    }
+    .topbar {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 14px;
+      padding: 14px 18px;
+      background: rgba(13, 27, 40, 0.92);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      margin-bottom: 16px;
+      box-shadow: 0 10px 26px rgba(0, 0, 0, 0.22);
+    }
+    .brand {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      min-width: 240px;
+    }
+    .brand h1 {
+      margin: 0;
+      font-size: 1.15rem;
+      letter-spacing: 0.01em;
+    }
+    .brand p {
+      margin: 2px 0 0;
+      font-size: 0.79rem;
+      color: var(--muted);
+    }
+    .nav-tabs {
+      display: flex;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+    .tab-btn {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      padding: 8px 14px;
+      border-radius: 999px;
+      border: 1px solid var(--border);
+      background: #0a1622;
+      color: var(--muted);
+      cursor: pointer;
+      font-size: 0.88rem;
+      font-weight: 600;
+      transition: all 0.15s ease;
+    }
+    .tab-btn:hover { color: var(--text); border-color: #3a6080; }
+    .tab-btn.active {
+      background: var(--teal-soft);
+      border-color: var(--teal);
+      color: #8cf5ee;
+    }
+    .count-badge {
+      background: rgba(24, 195, 184, 0.22);
+      color: #a5f3fc;
+      border-radius: 999px;
+      padding: 1px 8px;
+      font-size: 0.75rem;
+      font-family: var(--mono);
+    }
+    .topbar-actions {
+      display: flex;
+      gap: 8px;
+      flex-wrap: wrap;
+      align-items: center;
+    }
+
+    /* Card */
+    .card {
+      background: rgba(13, 27, 40, 0.94);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 16px 18px;
+      box-shadow: 0 8px 24px rgba(0, 0, 0, 0.2);
+    }
+    .card-title {
+      margin: 0 0 12px;
+      font-size: 0.98rem;
+      font-weight: 700;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+    }
+    .section-gap { display: grid; gap: 16px; }
+
+    /* Presets */
+    .preset-row {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      margin-bottom: 14px;
+    }
+    .preset-btn {
+      padding: 7px 13px;
+      border-radius: 999px;
+      border: 1px solid var(--border);
+      background: #0a1724;
+      color: var(--muted);
+      font-size: 0.84rem;
+      font-weight: 600;
+      cursor: pointer;
+    }
+    .preset-btn:hover { color: var(--text); border-color: #3a6080; }
+    .preset-btn.active {
+      background: var(--teal-soft);
+      border-color: var(--teal);
+      color: #9bf7f0;
+    }
+
+    /* Status Banner */
+    .status-banner {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      border-radius: 12px;
+      padding: 12px 16px;
+      border: 1px solid var(--green-border);
+      background: var(--green-bg);
+      margin-bottom: 14px;
+    }
+    .status-banner.warn {
+      border-color: var(--amber-border);
+      background: var(--amber-bg);
+    }
+    .status-banner.danger {
+      border-color: var(--red-border);
+      background: var(--red-bg);
+    }
+    .status-left {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+    }
+    .status-icon {
+      width: 30px;
+      height: 30px;
+      border-radius: 8px;
+      display: grid;
+      place-items: center;
+      font-weight: 800;
+      background: var(--green);
+      color: #052e16;
+      flex-shrink: 0;
+    }
+    .status-banner.warn .status-icon { background: var(--amber); color: #451a03; }
+    .status-banner.danger .status-icon { background: var(--red); color: #fff; }
+    .status-title { font-weight: 700; font-size: 0.96rem; }
+    .status-desc { font-size: 0.83rem; color: #dbeafe; opacity: 0.92; }
+    .status-badges { display: flex; gap: 8px; flex-wrap: wrap; }
+    .pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      padding: 4px 10px;
+      border-radius: 999px;
+      font-size: 0.78rem;
+      font-family: var(--mono);
+      background: rgba(7, 17, 26, 0.7);
+      border: 1px solid rgba(148, 190, 224, 0.25);
+    }
+    .pill.ok { color: #86efac; border-color: var(--green-border); }
+    .pill.warn { color: #fde68a; border-color: var(--amber-border); }
+    .pill.danger { color: #fca5a5; border-color: var(--red-border); }
+
+    /* CFD Canvas Area */
+    .cfd-controls {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      margin-bottom: 10px;
+    }
+    .btn-group { display: flex; flex-wrap: wrap; gap: 6px; }
+    .cfd-frame {
+      background: #040a10;
+      border: 1px solid #1e354b;
+      border-radius: 12px;
+      padding: 12px;
+      position: relative;
+    }
+    .vessel-labels-top, .vessel-labels-bottom {
+      display: grid;
+      grid-template-columns: 1fr auto 1fr;
+      align-items: center;
+      gap: 8px;
+      font-size: 0.78rem;
+      color: var(--muted);
+      padding: 0 4px;
+    }
+    .vessel-labels-top { margin-bottom: 8px; }
+    .vessel-labels-bottom { margin-top: 8px; font-family: var(--mono); }
+    .tag-chip {
+      display: inline-block;
+      padding: 2px 8px;
+      border-radius: 6px;
+      background: #0d1d2d;
+      border: 1px solid #223b52;
+      color: #c7dcec;
+    }
+    .tag-chip.anast {
+      border-color: rgba(245, 158, 11, 0.55);
+      color: #fde68a;
+    }
+    #cfdCanvas {
+      display: block;
+      width: 100%;
+      height: auto;
+      aspect-ratio: 1000 / 320;
+      border-radius: 8px;
+      background: #02060c;
+    }
+    .colorbar-wrap {
+      margin-top: 10px;
+      display: grid;
+      gap: 4px;
+    }
+    .colorbar {
+      height: 10px;
+      border-radius: 999px;
+      background: linear-gradient(90deg, #0b1e4c 0%, #0284c7 22%, #14b8a6 42%, #84cc16 62%, #facc15 76%, #f97316 88%, #ef4444 100%);
+      border: 1px solid rgba(255, 255, 255, 0.14);
+    }
+    .colorbar-labels {
+      display: flex;
+      justify-content: space-between;
+      font-size: 0.73rem;
+      font-family: var(--mono);
+      color: var(--muted);
+    }
+
+    /* Two-column main workspace */
+    .grid-2 {
+      display: grid;
+      grid-template-columns: 1.05fr 0.95fr;
+      gap: 16px;
+      align-items: start;
+    }
+    @media (max-width: 980px) {
+      .grid-2 { grid-template-columns: 1fr; }
+    }
+
+    /* Sliders / Form Fields */
+    .param-grid {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 12px;
+    }
+    @media (max-width: 560px) {
+      .param-grid { grid-template-columns: 1fr; }
+    }
+    .field {
+      display: flex;
+      flex-direction: column;
+      gap: 5px;
+    }
+    .field.full { grid-column: 1 / -1; }
+    .field label {
+      font-size: 0.81rem;
+      color: var(--muted);
+      display: flex;
+      justify-content: space-between;
+      gap: 8px;
+    }
+    .field label strong { color: var(--text); font-family: var(--mono); font-weight: 600; }
+    .field input[type="text"],
+    .field input[type="number"],
+    .field input[type="date"],
+    .field input[type="url"],
+    .field select,
+    .field textarea {
+      width: 100%;
+      background: #08131e;
+      border: 1px solid var(--border);
+      border-radius: 9px;
+      padding: 8px 10px;
+      font-size: 0.88rem;
+      color: var(--text);
+    }
+    .field input:focus,
+    .field select:focus,
+    .field textarea:focus {
+      outline: 2px solid rgba(24, 195, 184, 0.7);
+      outline-offset: 0;
+      border-color: var(--teal);
+    }
+    .field input:user-invalid,
+    .field select:user-invalid {
+      border-color: var(--red);
+    }
+    .field input[type="range"] {
+      width: 100%;
+      accent-color: var(--teal);
+      margin-top: 2px;
+    }
+    .field textarea { resize: vertical; min-height: 70px; }
+
+    /* KPI Strip */
+    .kpi-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(132px, 1fr));
+      gap: 10px;
+      margin-top: 12px;
+    }
+    .kpi {
+      background: #091622;
+      border: 1px solid var(--border-soft);
+      border-radius: 10px;
+      padding: 10px 12px;
+    }
+    .kpi-label { font-size: 0.74rem; color: var(--muted); }
+    .kpi-value {
+      margin-top: 3px;
+      font-size: 1.15rem;
+      font-weight: 700;
+      font-family: var(--mono);
+    }
+    .kpi-sub { font-size: 0.72rem; color: var(--muted); margin-top: 1px; }
+
+    /* Checklist Table */
+    .table-wrap { overflow-x: auto; margin-top: 12px; }
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 0.82rem;
+    }
+    th, td {
+      padding: 8px 10px;
+      text-align: left;
+      border-bottom: 1px solid var(--border-soft);
+    }
+    th {
+      color: var(--muted);
+      font-weight: 600;
+      background: #091521;
+    }
+    td.mono { font-family: var(--mono); }
+
+    /* Records View */
+    .records-layout {
+      display: grid;
+      grid-template-columns: 360px minmax(0, 1fr);
+      gap: 16px;
+      align-items: start;
+    }
+    @media (max-width: 960px) {
+      .records-layout { grid-template-columns: 1fr; }
+    }
+    .toolbar {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      align-items: center;
+      margin-bottom: 12px;
+    }
+    .toolbar input, .toolbar select {
+      background: #08131e;
+      border: 1px solid var(--border);
+      border-radius: 9px;
+      padding: 7px 10px;
+      font-size: 0.85rem;
+    }
+    .patient-list {
+      display: grid;
+      gap: 8px;
+      max-height: 70vh;
+      overflow-y: auto;
+      padding-right: 4px;
+    }
+    .patient-item {
+      width: 100%;
+      text-align: left;
+      background: #091622;
+      border: 1px solid var(--border-soft);
+      border-radius: 12px;
+      padding: 12px;
+      cursor: pointer;
+      transition: border-color 0.15s ease, background 0.15s ease;
+    }
+    .patient-item:hover { border-color: #3a6182; background: #0e2030; }
+    .patient-item.active {
+      border-color: var(--teal);
+      background: rgba(24, 195, 184, 0.1);
+    }
+    .patient-item-top {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 8px;
+      margin-bottom: 4px;
+    }
+    .mrn {
+      font-family: var(--mono);
+      font-weight: 700;
+      font-size: 0.96rem;
+      color: #eaf3fa;
+    }
+    .patient-meta {
+      font-size: 0.79rem;
+      color: var(--muted);
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px 10px;
+    }
+    .detail-snapshot {
+      width: 100%;
+      border-radius: 10px;
+      border: 1px solid var(--border);
+      background: #02060c;
+      margin-top: 10px;
+    }
+    .detail-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(170px, 1fr));
+      gap: 10px;
+      margin: 12px 0;
+    }
+    .info-box {
+      background: #091622;
+      border: 1px solid var(--border-soft);
+      border-radius: 10px;
+      padding: 9px 11px;
+    }
+    .info-box .k { font-size: 0.74rem; color: var(--muted); }
+    .info-box .v { font-size: 0.9rem; font-weight: 600; margin-top: 2px; word-break: break-word; }
+
+    .empty-state {
+      text-align: center;
+      padding: 40px 20px;
+      color: var(--muted);
+    }
+    .form-actions {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      margin-top: 14px;
+    }
+
+    /* Dialog */
+    dialog {
+      width: min(600px, calc(100vw - 32px));
+      background: var(--panel);
+      color: var(--text);
+      border: 1px solid var(--border);
+      border-radius: 16px;
+      padding: 20px 22px;
+      box-shadow: var(--shadow);
+    }
+    dialog::backdrop {
+      background: rgba(2, 8, 14, 0.72);
+      backdrop-filter: blur(4px);
+    }
+    dialog h2 { margin: 0 0 8px; font-size: 1.08rem; }
+    .code-note {
+      background: #07121c;
+      border: 1px solid var(--border-soft);
+      border-radius: 10px;
+      padding: 10px 12px;
+      font-family: var(--mono);
+      font-size: 0.78rem;
+      color: #a5f3fc;
+      word-break: break-all;
+      margin: 10px 0;
+    }
+
+    /* Toast */
+    .toast {
+      position: fixed;
+      bottom: 20px;
+      right: 20px;
+      z-index: 1200;
+      background: #102a3d;
+      border: 1px solid var(--teal);
+      color: #eaf3fa;
+      padding: 10px 16px;
+      border-radius: 12px;
+      box-shadow: var(--shadow);
+      font-size: 0.88rem;
+      max-width: min(400px, calc(100vw - 40px));
+    }
+    .toast.error { border-color: var(--red); background: #2c1418; }
+    .muted { color: var(--muted); }
+    .small { font-size: 0.78rem; }
+    .divider { height: 1px; background: var(--border-soft); margin: 12px 0; }
+    .privacy-banner {
+      margin-top: 16px;
+      padding: 10px 14px;
+      border-radius: 10px;
+      background: rgba(59, 158, 255, 0.08);
+      border: 1px solid rgba(59, 158, 255, 0.28);
+      font-size: 0.8rem;
+      color: #cbd5e1;
+    }
+  </style>
+</head>
+<body>
+  <!-- Password Lock Overlay -->
+  <div id="lockOverlay" class="lock-overlay" role="dialog" aria-modal="true" aria-labelledby="lockTitle">
+    <div class="lock-card">
+      <div class="lock-header">
+        <div class="brand-icon" aria-hidden="true">
+          <svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="#041b1e" stroke-width="2.4" stroke-linecap="round">
+            <path d="M3 10c4-4 14-4 18 0"></path>
+            <path d="M3 14c4 4 14 4 18 0"></path>
+            <path d="M9 12h6"></path>
+          </svg>
+        </div>
+        <div>
+          <h1 id="lockTitle">肝門靜脈血流 CFD 與病人整理系統</h1>
+          <p>請輸入存取密碼以進入模擬器與病人紀錄查詢頁面</p>
+        </div>
+      </div>
+      <div class="lock-note">
+        隱私提醒：本網站部署於公開 GitHub Pages，<strong>前端密碼鎖僅供簡易遮蔽</strong>。所有病患資料僅儲存在您的本機瀏覽器（localStorage）與您自行管理的私人 Google Drive 資料夾（<strong>AI病人整理</strong>），絕不上傳至 GitHub。
+      </div>
+      <form id="lockForm" class="lock-form" novalidate>
+        <label for="accessPassword">系統密碼</label>
+        <div class="lock-input-row">
+          <input id="accessPassword" type="password" autocomplete="current-password" placeholder="請輸入密碼" required />
+          <button type="submit" class="btn btn-primary">進入系統</button>
+        </div>
+        <div id="lockError" class="lock-error" role="alert" aria-live="polite"></div>
+      </form>
+    </div>
+  </div>
+
+  <!-- Main Unified App -->
+  <div id="appShell" class="app-shell hidden">
+    <header class="topbar">
+      <div class="brand">
+        <div class="brand-icon" aria-hidden="true">
+          <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="#041b1e" stroke-width="2.4" stroke-linecap="round">
+            <path d="M3 10c4-4 14-4 18 0"></path>
+            <path d="M3 14c4 4 14 4 18 0"></path>
+            <path d="M9 12h6"></path>
+          </svg>
+        </div>
+        <div>
+          <h1>肝門靜脈移植後血流 CFD 模擬與病人整理系統</h1>
+          <p>2D D2Q9 流場熱圖 · RK2 流線追蹤 · 臨床判讀 · 單次截圖歸檔與快速查詢</p>
+        </div>
+      </div>
+
+      <nav class="nav-tabs" aria-label="主功能切換">
+        <button id="tabSimulator" class="tab-btn active" type="button" data-view="simulator">
+          血流模擬與資料輸入
+        </button>
+        <button id="tabPatients" class="tab-btn" type="button" data-view="patients">
+          病人紀錄整理與查詢
+          <span id="recordCountBadge" class="count-badge">0</span>
+        </button>
+      </nav>
+
+      <div class="topbar-actions">
+        <a class="btn btn-sm" href="https://drive.google.com/drive/folders/1R9piD7HEUcVqWa2v2f_40zh46uNovdgD" target="_blank" rel="noopener noreferrer">
+          開啟「AI病人整理」雲端資料夾
+        </a>
+        <button id="openSyncBtn" class="btn btn-sm" type="button">Drive 同步設定</button>
+        <button id="lockBtn" class="btn btn-sm" type="button">鎖定</button>
+      </div>
+    </header>
+
+    <!-- VIEW 1: Simulator & Data Entry -->
+    <main id="viewSimulator" class="section-gap">
+      <section class="card">
+        <div class="preset-row" role="group" aria-label="臨床情境預設">
+          <button class="preset-btn active" type="button" data-preset="ddlt">正常全肝 (DDLT)</button>
+          <button class="preset-btn" type="button" data-preset="ldlt">正常活體右肝 (LDLT)</button>
+          <button class="preset-btn" type="button" data-preset="pvs">吻合口狹窄 (PVS)</button>
+          <button class="preset-btn" type="button" data-preset="sfss">過灌流 (SFSS)</button>
+          <button class="preset-btn" type="button" data-preset="hypo">低灌流風險</button>
+        </div>
+
+        <div id="statusBanner" class="status-banner" role="status" aria-live="polite">
+          <div class="status-left">
+            <div id="statusIcon" class="status-icon">✓</div>
+            <div>
+              <div id="statusTitle" class="status-title">符合肝移植後正常血流範圍</div>
+              <div id="statusDesc" class="status-desc">計算中...</div>
+            </div>
+          </div>
+          <div class="status-badges">
+            <span id="badgeRe" class="pill">Re ≈ 0</span>
+            <span id="badgeFlowRegime" class="pill ok">層流 Laminar</span>
+            <span id="badgePeak" class="pill">場峰值: 0 cm/s</span>
+          </div>
+        </div>
+
+        <div class="cfd-controls">
+          <div class="btn-group">
+            <button id="btnModeVel" class="btn btn-sm active" type="button">速度熱圖</button>
+            <button id="btnModeVort" class="btn btn-sm" type="button">渦度場</button>
+            <button id="btnParticles" class="btn btn-sm active" type="button">流線粒子：開</button>
+            <button id="btnAutoScale" class="btn btn-sm active" type="button">自動色階：開</button>
+          </div>
+          <div class="btn-group">
+            <button id="btnPause" class="btn btn-sm" type="button">暫停</button>
+            <button id="btnResetSim" class="btn btn-sm" type="button">重置流場</button>
+            <button id="btnQuickSnap" class="btn btn-sm" type="button">下載血流截圖 PNG</button>
+          </div>
+        </div>
+
+        <div class="cfd-frame">
+          <div class="vessel-labels-top">
+            <div><span class="tag-chip">受贈者吻合前 (Pre) →</span></div>
+            <div><span class="tag-chip anast">吻合口縫線處</span></div>
+            <div style="text-align:right"><span class="tag-chip">→ 移植肝吻合後 (Post)</span></div>
+          </div>
+          <canvas id="cfdCanvas" width="1000" height="320" aria-label="2D D2Q9 肝門靜脈血流速度熱圖與流線粒子模擬"></canvas>
+          <div class="vessel-labels-bottom">
+            <div id="lblDPre">Ø 12.0 mm</div>
+            <div id="lblDAnast" style="color:#fde68a">Ø 11.5 mm</div>
+            <div id="lblDPost" style="text-align:right">Ø 12.0 mm</div>
+          </div>
+          <div class="colorbar-wrap">
+            <div class="colorbar"></div>
+            <div id="colorbarLabels" class="colorbar-labels">
+              <span>0</span><span>16</span><span>40</span><span>125</span><span>≥160 cm/s</span>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <div class="grid-2">
+        <!-- Hemodynamic Parameters -->
+        <section class="card">
+          <h2 class="card-title">
+            <span>血液動力學參數與計算</span>
+            <span class="small muted">Q = (πd²/4) × Vmean × 60</span>
+          </h2>
+
+          <div class="btn-group" style="margin-bottom:12px">
+            <button id="btnCalcIndep" class="btn btn-sm active" type="button">實測獨立輸入</button>
+            <button id="btnCalcConserv" class="btn btn-sm" type="button">截面積守恆推算</button>
+            <button id="btnVelMean" class="btn btn-sm active" type="button">輸入平均流速 Vmean</button>
+            <button id="btnVelTamv" class="btn btn-sm" type="button">輸入 TAMv (×0.57)</button>
+          </div>
+
+          <div class="param-grid">
+            <div class="field">
+              <label for="dPre">吻合前直徑 d_pre (mm) <strong id="valDPre">12.0</strong></label>
+              <input id="dPre" type="number" step="0.1" min="4" max="26" value="12.0" />
+              <input id="rangeDPre" type="range" step="0.1" min="4" max="26" value="12.0" />
+            </div>
+            <div class="field">
+              <label for="dAnast">吻合口直徑 d_anast (mm) <strong id="valDAnast">11.5</strong></label>
+              <input id="dAnast" type="number" step="0.1" min="2" max="26" value="11.5" />
+              <input id="rangeDAnast" type="range" step="0.1" min="2" max="26" value="11.5" />
+            </div>
+            <div class="field">
+              <label for="dPost">吻合後直徑 d_post (mm) <strong id="valDPost">12.0</strong></label>
+              <input id="dPost" type="number" step="0.1" min="4" max="26" value="12.0" />
+              <input id="rangeDPost" type="range" step="0.1" min="4" max="26" value="12.0" />
+            </div>
+            <div class="field">
+              <label for="graftWeight">移植肝重量 (g) <strong id="valGraft">1200</strong></label>
+              <input id="graftWeight" type="number" step="10" min="200" max="3000" value="1200" />
+              <input id="rangeGraft" type="range" step="10" min="200" max="3000" value="1200" />
+            </div>
+            <div class="field">
+              <label for="vPre"><span id="lblVPreTitle">吻合前流速 v_pre (cm/s)</span> <strong id="valVPre">24.0</strong></label>
+              <input id="vPre" type="number" step="0.5" min="2" max="250" value="24.0" />
+              <input id="rangeVPre" type="range" step="0.5" min="2" max="250" value="24.0" />
+            </div>
+            <div class="field">
+              <label for="vPost"><span id="lblVPostTitle">吻合口/後峰值流速 v_post (cm/s)</span> <strong id="valVPost">26.0</strong></label>
+              <input id="vPost" type="number" step="0.5" min="2" max="350" value="26.0" />
+              <input id="rangeVPost" type="range" step="0.5" min="2" max="350" value="26.0" />
+            </div>
+          </div>
+
+          <div class="kpi-grid">
+            <div class="kpi">
+              <div class="kpi-label">門靜脈流量 Q</div>
+              <div id="kpiQ" class="kpi-value">--</div>
+              <div class="kpi-sub">mL/min</div>
+            </div>
+            <div class="kpi">
+              <div class="kpi-label">每百克灌流量</div>
+              <div id="kpiQ100" class="kpi-value">--</div>
+              <div class="kpi-sub">mL/min/100g</div>
+            </div>
+            <div class="kpi">
+              <div class="kpi-label">流速比 VR</div>
+              <div id="kpiVR" class="kpi-value">--</div>
+              <div class="kpi-sub">v_post / v_pre</div>
+            </div>
+            <div class="kpi">
+              <div class="kpi-label">簡化白努利壓差 ΔP</div>
+              <div id="kpiDP" class="kpi-value">--</div>
+              <div class="kpi-sub">mmHg</div>
+            </div>
+          </div>
+
+          <div class="table-wrap">
+            <table aria-label="臨床正常值檢核表">
+              <thead>
+                <tr>
+                  <th>檢核指標</th>
+                  <th>目前數值</th>
+                  <th>文獻參考區間</th>
+                  <th>判讀</th>
+                </tr>
+              </thead>
+              <tbody id="checklistBody"></tbody>
+            </table>
+          </div>
+        </section>
+
+        <!-- Patient Entry Form -->
+        <section class="card">
+          <h2 class="card-title">
+            <span>病人資料輸入與存檔</span>
+            <span class="small muted">存檔時自動擷取上方血流圖</span>
+          </h2>
+          <form id="patientForm" novalidate>
+            <div class="param-grid">
+              <div class="field">
+                <label for="pMrn">病歷號 *</label>
+                <input id="pMrn" type="text" required placeholder="例如：12345678" />
+              </div>
+              <div class="field">
+                <label for="pSex">性別 *</label>
+                <select id="pSex" required>
+                  <option value="">請選擇</option>
+                  <option value="男">男</option>
+                  <option value="女">女</option>
+                  <option value="其他">其他</option>
+                </select>
+              </div>
+              <div class="field">
+                <label for="pAge">年紀 (歲) *</label>
+                <input id="pAge" type="number" min="0" max="120" step="1" required placeholder="例如：58" />
+              </div>
+              <div class="field">
+                <label for="pOpDate">手術日期 *</label>
+                <input id="pOpDate" type="date" required />
+              </div>
+              <div class="field full">
+                <label for="pOpType">手術方式 *</label>
+                <select id="pOpType" required>
+                  <option value="DDLT 全肝移植">DDLT 全肝移植</option>
+                  <option value="LDLT 活體右肝移植">LDLT 活體右肝移植</option>
+                  <option value="LDLT 活體左肝移植">LDLT 活體左肝移植</option>
+                  <option value="肝臟移植合併血管重建">肝臟移植合併血管重建</option>
+                  <option value="其他手術">其他手術（請於下方備註說明）</option>
+                </select>
+              </div>
+              <div class="field">
+                <label for="pMeasureDate">本次量測日期</label>
+                <input id="pMeasureDate" type="date" />
+              </div>
+              <div class="field">
+                <label for="pPod">術後天數 (POD)</label>
+                <input id="pPod" type="text" placeholder="自動計算或手動輸入" />
+              </div>
+              <div class="field">
+                <label for="pOperator">紀錄者 / 主治醫師</label>
+                <input id="pOperator" type="text" placeholder="選填" />
+              </div>
+              <div class="field">
+                <label for="pClinicalFinding">臨床症狀 / 影像標籤</label>
+                <input id="pClinicalFinding" type="text" placeholder="如：腹水、脾腫大、術後追蹤" />
+              </div>
+              <div class="field full">
+                <label for="pExtraFields">其他輸入欄位（肝動脈 RI、肝靜脈波形、膽紅素/INR、血栓風險等）</label>
+                <textarea id="pExtraFields" placeholder="例如：HA RI 0.68，MHV triphasic，Bilirubin 1.4，無 PVT"></textarea>
+              </div>
+              <div class="field full">
+                <label for="pNotes">臨床備註 / 處置建議</label>
+                <textarea id="pNotes" placeholder="選填：輸入追蹤計畫、介入評估或說明..."></textarea>
+              </div>
+            </div>
+
+            <div class="form-actions">
+              <button type="submit" class="btn btn-primary">儲存病人紀錄並擷取血流圖</button>
+              <button id="btnExportCurrentJson" class="btn" type="button">下載單筆 JSON</button>
+              <button id="btnClearForm" class="btn" type="button">清空表單</button>
+            </div>
+            <p class="small muted" style="margin:10px 0 0">
+              存檔會保存在本機瀏覽器並立即出現在「<strong>病人紀錄整理與查詢</strong>」分頁；若已在「Drive 同步設定」貼上 Apps Script 網址，也會自動寫入雲端硬碟「<strong>AI病人整理</strong>」資料夾。
+            </p>
+          </form>
+        </section>
+      </div>
+    </main>
+
+    <!-- VIEW 2: Patient Records Archive -->
+    <main id="viewPatients" class="section-gap hidden">
+      <section class="card">
+        <div class="kpi-grid" style="margin-top:0">
+          <div class="kpi">
+            <div class="kpi-label">總存檔筆數</div>
+            <div id="statTotal" class="kpi-value">0</div>
+          </div>
+          <div class="kpi">
+            <div class="kpi-label">獨立病歷數</div>
+            <div id="statUnique" class="kpi-value">0</div>
+          </div>
+          <div class="kpi">
+            <div class="kpi-label">符合正常範圍</div>
+            <div id="statNormal" class="kpi-value" style="color:#86efac">0</div>
+          </div>
+          <div class="kpi">
+            <div class="kpi-label">PVS 狹窄警示</div>
+            <div id="statPvs" class="kpi-value" style="color:#fca5a5">0</div>
+          </div>
+          <div class="kpi">
+            <div class="kpi-label">低/過灌流警示</div>
+            <div id="statPerf" class="kpi-value" style="color:#fde68a">0</div>
+          </div>
+        </div>
+
+        <div class="divider"></div>
+
+        <div class="toolbar">
+          <input id="searchInput" type="search" placeholder="搜尋病歷號、手術方式、日期或備註..." style="flex:1;min-width:220px" />
+          <select id="filterStatus" aria-label="依狀態篩選">
+            <option value="all">所有狀態</option>
+            <option value="ok">正常範圍</option>
+            <option value="pvs">PVS 狹窄警示</option>
+            <option value="hypo">低灌流風險</option>
+            <option value="sfss">過灌流 (SFSS)</option>
+          </select>
+          <select id="sortOrder" aria-label="排序方式">
+            <option value="newest">最新存檔優先</option>
+            <option value="oldest">最舊存檔優先</option>
+            <option value="mrn">依病歷號排序</option>
+          </select>
+          <button id="btnExportCsv" class="btn btn-sm" type="button">匯出 CSV</button>
+          <button id="btnExportAllJson" class="btn btn-sm" type="button">匯出全部 JSON</button>
+          <label class="btn btn-sm" style="cursor:pointer">
+            匯入 JSON
+            <input id="importJsonInput" type="file" accept="application/json,.json" class="hidden" />
+          </label>
+        </div>
+
+        <div class="records-layout">
+          <div>
+            <div class="small muted" style="margin-bottom:8px">點選任一病人紀錄檢視完整摘要與血流圖截圖：</div>
+            <div id="patientList" class="patient-list"></div>
+          </div>
+
+          <div id="patientDetail" class="card" style="background:#0a1724">
+            <div class="empty-state">尚未選取病人紀錄。<br />請先在「血流模擬與資料輸入」分頁儲存一筆資料，或匯入既有 JSON 備份檔。</div>
+          </div>
+        </div>
+      </section>
+    </main>
+
+    <div class="privacy-banner">
+      <strong>資料安全與架構說明：</strong>此網站以純靜態網頁部署於 GitHub Pages，不連接任何外部資料庫，也<strong>不會將任何病患資料寫入 GitHub</strong>。所有存檔均保留於您本機瀏覽器的 <code>localStorage</code>，建議定期匯出備份或透過 Apps Script 同步至您的私人 Google Drive 資料夾（<a href="https://drive.google.com/drive/folders/1R9piD7HEUcVqWa2v2f_40zh46uNovdgD" target="_blank" rel="noopener noreferrer">AI病人整理</a>）。
+    </div>
+  </div>
+
+  <!-- Drive Sync Settings Dialog -->
+  <dialog id="syncDialog">
+    <h2>Google Drive「AI病人整理」自動同步設定</h2>
+    <p class="small muted" style="margin-top:0">
+      已為您在雲端硬碟建立專屬資料夾：
+    </p>
+    <div class="code-note">
+      <a href="https://drive.google.com/drive/folders/1R9piD7HEUcVqWa2v2f_40zh46uNovdgD" target="_blank" rel="noopener noreferrer">
+        https://drive.google.com/drive/folders/1R9piD7HEUcVqWa2v2f_40zh46uNovdgD
+      </a>
+    </div>
+    <p class="small muted">
+      由於 GitHub Pages 為純靜態網頁，無法在無授權端點的情況下直接寫入您的 Google Drive。若想在按下「儲存病人紀錄」時自動把 JSON 與血流圖 PNG 寫入「AI病人整理」資料夾，請部署專案附帶的 <code>apps-script/Code.gs</code> 為 Web App，並將網址貼到下方：
+    </p>
+    <div class="field">
+      <label for="gasUrlInput">Google Apps Script Web App URL（選填）</label>
+      <input id="gasUrlInput" type="url" placeholder="https://script.google.com/macros/s/.../exec" />
+    </div>
+    <div class="form-actions" style="justify-content:flex-end">
+      <button id="btnClearGasUrl" class="btn btn-sm" type="button">清除設定</button>
+      <button id="btnSaveGasUrl" class="btn btn-sm btn-primary" type="button">儲存設定</button>
+      <button id="btnCloseSync" class="btn btn-sm" type="button">關閉</button>
+    </div>
+  </dialog>
+
+  <div id="toast" class="toast hidden" role="status" aria-live="polite"></div>
+
+  <script>
+    (() => {
+      'use strict';
+
+      // --- Constants & Storage Keys ---
+      const PASSWORD_SHA256 = 'cff20a14faacd64ff2045afb0b226ef790c10dc31d376d8e2ce11f43ffb633c7';
+      const SESSION_KEY = 'pv_cfd_unlocked_v1';
+      const STORAGE_RECORDS = 'pv_cfd_patient_records_v1';
+      const STORAGE_GAS_URL = 'pv_cfd_gas_url_v1';
+      const DRIVE_FOLDER_URL = 'https://drive.google.com/drive/folders/1R9piD7HEUcVqWa2v2f_40zh46uNovdgD';
+
+      const PRESETS = {
+        ddlt: { name: '正常全肝 (DDLT)', dPre: 12.0, dAnast: 11.5, dPost: 12.0, vPre: 24.0, vPost: 26.0, graftWeight: 1200, opType: 'DDLT 全肝移植' },
+        ldlt: { name: '正常活體右肝 (LDLT)', dPre: 11.0, dAnast: 10.0, dPost: 11.0, vPre: 28.0, vPost: 34.0, graftWeight: 720, opType: 'LDLT 活體右肝移植' },
+        pvs:  { name: '吻合口狹窄 (PVS)', dPre: 12.0, dAnast: 4.4,  dPost: 11.5, vPre: 24.0, vPost: 148.0, graftWeight: 1100, opType: 'DDLT 全肝移植' },
+        sfss: { name: '過灌流 (SFSS)', dPre: 12.5, dAnast: 12.0, dPost: 12.5, vPre: 48.0, vPost: 56.0, graftWeight: 620, opType: 'LDLT 活體右肝移植' },
+        hypo: { name: '低灌流風險', dPre: 11.0, dAnast: 10.5, dPost: 11.0, vPre: 10.0, vPost: 11.0, graftWeight: 1300, opType: 'DDLT 全肝移植' }
+      };
+
+      const state = {
+        preset: 'ddlt',
+        calcMode: 'independent', // 'independent' | 'conservation'
+        velMode: 'mean',         // 'mean' | 'tamv'
+        vizMode: 'velocity',     // 'velocity' | 'vorticity'
+        showParticles: true,
+        autoScale: true,
+        paused: false,
+        dPre: 12.0,
+        dAnast: 11.5,
+        dPost: 12.0,
+        vPre: 24.0,
+        vPost: 26.0,
+        graftWeight: 1200,
+        records: [],
+        selectedId: null,
+        fieldPeakCmS: 0
+      };
+
+      const $ = (id) => document.getElementById(id);
+
+      // --- Utilities ---
+      function showToast(msg, isError = false) {
+        const el = $('toast');
+        el.textContent = msg;
+        el.classList.toggle('error', isError);
+        el.classList.remove('hidden');
+        clearTimeout(showToast._t);
+        showToast._t = setTimeout(() => el.classList.add('hidden'), 3600);
+      }
+
+      async function sha256Hex(str) {
+        const buf = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(str));
+        return Array.from(new Uint8Array(buf)).map((b) => b.toString(16).padStart(2, '0')).join('');
+      }
+
+      function todayISO() {
+        const d = new Date();
+        const off = d.getTimezoneOffset();
+        return new Date(d.getTime() - off * 60000).toISOString().slice(0, 10);
+      }
+
+      function loadRecords() {
+        try {
+          const raw = localStorage.getItem(STORAGE_RECORDS);
+          const parsed = raw ? JSON.parse(raw) : [];
+          state.records = Array.isArray(parsed) ? parsed : [];
+        } catch {
+          state.records = [];
+        }
+        if (state.records.length && !state.selectedId) {
+          state.selectedId = state.records[0].id;
+        }
+        updateBadge();
+      }
+
+      function saveRecordsToStorage() {
+        try {
+          localStorage.setItem(STORAGE_RECORDS, JSON.stringify(state.records));
+          return true;
+        } catch (err) {
+          showToast('瀏覽器儲存空間不足，建議先匯出 JSON 並刪除較舊截圖。', true);
+          return false;
+        }
+      }
+
+      function updateBadge() {
+        $('recordCountBadge').textContent = String(state.records.length);
+      }
+
+      function downloadBlob(blob, filename) {
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement('a');
+        a.href = url;
+        a.download = filename;
+        document.body.appendChild(a);
+        a.click();
+        a.remove();
+        setTimeout(() => URL.revokeObjectURL(url), 1000);
+      }
+
+      function sanitizeFilename(s) {
+        return String(s || 'record').replace(/[^\w\u4e00-\u9fff-]+/g, '_').slice(0, 48);
+      }
+
+      function csvCell(v) {
+        const s = String(v ?? '').replace(/"/g, '""');
+        return `"${s}"`;
+      }
+
+      // --- Password Lock ---
+      function unlockApp() {
+        $('lockOverlay').classList.add('hidden');
+        $('appShell').classList.remove('hidden');
+        sessionStorage.setItem(SESSION_KEY, '1');
+        applyRouteFromHash();
+        ensureSimRunning();
+      }
+
+      function lockApp() {
+        sessionStorage.removeItem(SESSION_KEY);
+        $('accessPassword').value = '';
+        $('lockError').textContent = '';
+        $('appShell').classList.add('hidden');
+        $('lockOverlay').classList.remove('hidden');
+      }
+
+      $('lockForm').addEventListener('submit', async (e) => {
+        e.preventDefault();
+        const input = $('accessPassword').value.trim();
+        if (!input) {
+          $('lockError').textContent = '請輸入密碼。';
+          return;
+        }
+        const hash = await sha256Hex(input);
+        if (hash === PASSWORD_SHA256) {
+          unlockApp();
+        } else {
+          $('lockError').textContent = '密碼錯誤，請重新輸入。';
+          $('accessPassword').select();
+        }
+      });
+      $('lockBtn').addEventListener('click', lockApp);
+
+      // --- Navigation ---
+      function switchView(view) {
+        const isPatients = view === 'patients';
+        $('viewSimulator').classList.toggle('hidden', isPatients);
+        $('viewPatients').classList.toggle('hidden', !isPatients);
+        $('tabSimulator').classList.toggle('active', !isPatients);
+        $('tabPatients').classList.toggle('active', isPatients);
+        if (location.hash !== '#' + view) {
+          history.replaceState(null, '', '#' + view);
+        }
+        if (isPatients) renderRecords();
+      }
+
+      function applyRouteFromHash() {
+        if (location.hash === '#patients') switchView('patients');
+        else switchView('simulator');
+      }
+
+      $('tabSimulator').addEventListener('click', () => switchView('simulator'));
+      $('tabPatients').addEventListener('click', () => switchView('patients'));
+      window.addEventListener('hashchange', applyRouteFromHash);
+
+      // --- Hemodynamics Calculation ---
+      function computeMetrics() {
+        const dPre = Math.max(2, Number(state.dPre) || 12);
+        const dAnast = Math.max(2, Number(state.dAnast) || 11.5);
+        const dPost = Math.max(2, Number(state.dPost) || 12);
+        const graftWeight = Math.max(100, Number(state.graftWeight) || 1200);
+        const rawVPre = Math.max(1, Number(state.vPre) || 24);
+        const vMeanPre = state.velMode === 'tamv' ? rawVPre * 0.57 : rawVPre;
+
+        let vPost = Math.max(1, Number(state.vPost) || 26);
+        if (state.calcMode === 'conservation') {
+          const areaRatio = (dPre * dPre) / (dAnast * dAnast);
+          vPost = Math.min(350, rawVPre * areaRatio);
+        }
+
+        // Q (mL/min) = (pi * d_cm^2 / 4) * Vmean_cm_s * 60
+        const dPreCm = dPre / 10;
+        const areaCm2 = (Math.PI * dPreCm * dPreCm) / 4;
+        const Q = areaCm2 * vMeanPre * 60;
+        const Q100 = (Q / graftWeight) * 100;
+        const VR = vPost / Math.max(0.1, rawVPre);
+        // Simplified Bernoulli ΔP = 4 * (v2^2 - v1^2) with velocities in m/s
+        const dP = Math.max(0, 4 * (Math.pow(vPost / 100, 2) - Math.pow(rawVPre / 100, 2)));
+        // Blood Reynolds number: rho=1060 kg/m3, mu=0.0035 Pa.s
+        const Re = (1060 * (vMeanPre / 100) * (dPre / 1000)) / 0.0035;
+
+        const isPvs = vPost > 125 || VR >= 3.0 || dAnast < 5.0;
+        const isHypo = Q100 < 80;
+        const isSfss = Q100 > 250;
+
+        let statusKey = 'ok';
+        let statusTitle = '符合肝移植後正常血流範圍';
+        let statusDesc = `每百克肝重流量 ${Q100.toFixed(1)} mL/min/100g，流速比 ${VR.toFixed(2)}:1，均落在文獻安全區間。`;
+        let icon = '✓';
+
+        if (isPvs) {
+          statusKey = 'danger';
+          icon = '!';
+          statusTitle = '警示：疑似吻合口狹窄 (PVS)';
+          const reasons = [];
+          if (vPost > 125) reasons.push(`峰值流速 ${vPost.toFixed(1)} cm/s > 125`);
+          if (VR >= 3.0) reasons.push(`流速比 ${VR.toFixed(2)}:1 ≥ 3.0`);
+          if (dAnast < 5.0) reasons.push(`吻合口徑 ${dAnast.toFixed(1)} mm < 5.0`);
+          statusDesc = `${reasons.join('、')}，建議結合臨床症狀與影像追蹤評估。`;
+        } else if (isSfss) {
+          statusKey = 'warn';
+          icon = '▲';
+          statusTitle = '警示：過灌流風險 (SFSS)';
+          statusDesc = `每百克肝重流量 ${Q100.toFixed(1)} mL/min/100g > 250，需留意小體積移植肝過灌流傷害風險。`;
+        } else if (isHypo) {
+          statusKey = 'warn';
+          icon = '▼';
+          statusTitle = '警示：低灌流風險';
+          statusDesc = `每百克肝重流量 ${Q100.toFixed(1)} mL/min/100g < 80，需留意門靜脈血栓 (PVT) 或分流問題。`;
+        }
+
+        const regime = Re < 2000 ? '層流 Laminar' : (Re < 4000 ? '過渡流 Transitional' : '亂流 Turbulent');
+        const regimeClass = Re < 2000 ? 'ok' : (Re < 4000 ? 'warn' : 'danger');
+
+        return {
+          dPre, dAnast, dPost, graftWeight,
+          rawVPre, vMeanPre, vPost,
+          Q, Q100, VR, dP, Re,
+          isPvs, isHypo, isSfss,
+          statusKey, statusTitle, statusDesc, icon,
+          regime, regimeClass
+        };
+      }
+
+      function renderMetricsUI() {
+        const m = computeMetrics();
+        if (state.calcMode === 'conservation') {
+          state.vPost = Number(m.vPost.toFixed(1));
+          $('vPost').value = state.vPost.toFixed(1);
+          $('rangeVPost').value = String(Math.min(350, state.vPost));
+        }
+
+        $('valDPre').textContent = m.dPre.toFixed(1);
+        $('valDAnast').textContent = m.dAnast.toFixed(1);
+        $('valDPost').textContent = m.dPost.toFixed(1);
+        $('valGraft').textContent = String(Math.round(m.graftWeight));
+        $('valVPre').textContent = m.rawVPre.toFixed(1);
+        $('valVPost').textContent = m.vPost.toFixed(1);
+        $('lblDPre').textContent = `Ø ${m.dPre.toFixed(1)} mm`;
+        $('lblDAnast').textContent = `Ø ${m.dAnast.toFixed(1)} mm`;
+        $('lblDPost').textContent = `Ø ${m.dPost.toFixed(1)} mm`;
+
+        $('kpiQ').textContent = m.Q.toFixed(0);
+        $('kpiQ100').textContent = m.Q100.toFixed(1);
+        $('kpiVR').textContent = `${m.VR.toFixed(2)}:1`;
+        $('kpiDP').textContent = m.dP.toFixed(2);
+
+        const banner = $('statusBanner');
+        banner.classList.remove('warn', 'danger');
+        if (m.statusKey === 'warn') banner.classList.add('warn');
+        if (m.statusKey === 'danger') banner.classList.add('danger');
+        $('statusIcon').textContent = m.icon;
+        $('statusTitle').textContent = m.statusTitle;
+        $('statusDesc').textContent = m.statusDesc;
+        $('badgeRe').textContent = `Re ≈ ${Math.round(m.Re)}`;
+        const reg = $('badgeFlowRegime');
+        reg.textContent = m.regime;
+        reg.className = `pill ${m.regimeClass}`;
+
+        const rows = [
+          {
+            label: '每百克肝重流量 (Q/100g)',
+            val: `${m.Q100.toFixed(1)} mL/min/100g`,
+            ref: '123 – 250 (低<80 / 過>250)',
+            cls: m.isSfss || m.isHypo ? 'warn' : 'ok',
+            txt: m.isSfss ? '偏高 (SFSS)' : m.isHypo ? '偏低' : '正常'
+          },
+          {
+            label: '吻合口峰值流速 (v_post)',
+            val: `${m.vPost.toFixed(1)} cm/s`,
+            ref: '≤ 125 (高度狹窄 > 200)',
+            cls: m.vPost > 200 ? 'danger' : m.vPost > 125 ? 'warn' : 'ok',
+            txt: m.vPost > 200 ? '高度異常' : m.vPost > 125 ? '疑似 PVS' : '正常'
+          },
+          {
+            label: '流速比 (VR = v_post / v_pre)',
+            val: `${m.VR.toFixed(2)}:1`,
+            ref: '< 3.0:1',
+            cls: m.VR >= 3.0 ? 'danger' : 'ok',
+            txt: m.VR >= 3.0 ? '狹窄警示' : '正常'
+          },
+          {
+            label: '吻合口直徑 (d_anast)',
+            val: `${m.dAnast.toFixed(1)} mm`,
+            ref: '≥ 5.0 mm',
+            cls: m.dAnast < 5.0 ? 'danger' : 'ok',
+            txt: m.dAnast < 5.0 ? '狹窄風險' : '正常'
+          }
+        ];
+
+        const tbody = $('checklistBody');
+        tbody.textContent = '';
+        for (const r of rows) {
+          const tr = document.createElement('tr');
+          const td1 = document.createElement('td'); td1.textContent = r.label;
+          const td2 = document.createElement('td'); td2.className = 'mono'; td2.textContent = r.val;
+          const td3 = document.createElement('td'); td3.className = 'muted'; td3.textContent = r.ref;
+          const td4 = document.createElement('td');
+          const span = document.createElement('span');
+          span.className = `pill ${r.cls}`;
+          span.textContent = r.txt;
+          td4.appendChild(span);
+          tr.append(td1, td2, td3, td4);
+          tbody.appendChild(tr);
+        }
+      }
+
+      // --- 2D D2Q9 Lattice Boltzmann Solver + RK2 Streamline Particles ---
+      const NX = 160;
+      const NY = 52;
+      const CX = [0, 1, 0, -1, 0, 1, -1, -1, 1];
+      const CY = [0, 0, 1, 0, -1, 1, 1, -1, -1];
+      const W = [4/9, 1/9, 1/9, 1/9, 1/9, 1/36, 1/36, 1/36, 1/36];
+      const OPP = [0, 3, 4, 1, 2, 7, 8, 5, 6];
+
+      const N = NX * NY;
+      let f = new Float32Array(N * 9);
+      let fNext = new Float32Array(N * 9);
+      let ux = new Float32Array(N);
+      let uy = new Float32Array(N);
+      let rho = new Float32Array(N);
+      let solid = new Uint8Array(N);
+      let particles = [];
+      let rafId = null;
+
+      const canvas = $('cfdCanvas');
+      const ctx = canvas.getContext('2d');
+      const fieldCanvas = document.createElement('canvas');
+      fieldCanvas.width = NX;
+      fieldCanvas.height = NY;
+      const fieldCtx = fieldCanvas.getContext('2d');
+      const fieldImg = fieldCtx.createImageData(NX, NY);
+
+      function vesselHalfHeightAt(x) {
+        const t = x / (NX - 1);
+        const maxRef = 26;
+        const hPre = Math.max(5.5, (state.dPre / maxRef) * (NY * 0.44));
+        const hAnast = Math.max(3.6, (state.dAnast / maxRef) * (NY * 0.44));
+        const hPost = Math.max(5.5, (state.dPost / maxRef) * (NY * 0.44));
+        const sigma = 0.09;
+        const base = t < 0.5 ? hPre : hPost;
+        const dip = (base - hAnast) * Math.exp(-Math.pow((t - 0.5) / sigma, 2));
+        return Math.max(3.4, base - dip);
+      }
+
+      function rebuildGeometry() {
+        const cy = (NY - 1) / 2;
+        for (let x = 0; x < NX; x++) {
+          const half = vesselHalfHeightAt(x);
+          for (let y = 0; y < NY; y++) {
+            const idx = y * NX + x;
+            solid[idx] = Math.abs(y - cy) > half ? 1 : 0;
+          }
+        }
+      }
+
+      function feq(k, r, vx, vy) {
+        const eu = CX[k] * vx + CY[k] * vy;
+        const u2 = vx * vx + vy * vy;
+        return W[k] * r * (1 + 3 * eu + 4.5 * eu * eu - 1.5 * u2);
+      }
+
+      function resetFlowField() {
+        rebuildGeometry();
+        const u0 = 0.055;
+        for (let y = 0; y < NY; y++) {
+          for (let x = 0; x < NX; x++) {
+            const idx = y * NX + x;
+            rho[idx] = 1.0;
+            if (solid[idx]) {
+              ux[idx] = 0; uy[idx] = 0;
+              for (let k = 0; k < 9; k++) f[idx * 9 + k] = W[k];
+            } else {
+              const half = vesselHalfHeightAt(x);
+              const dy = (y - (NY - 1) / 2) / half;
+              const prof = Math.max(0, 1 - dy * dy);
+              const scale = vesselHalfHeightAt(0) / half;
+              ux[idx] = Math.min(0.16, u0 * prof * scale);
+              uy[idx] = 0;
+              for (let k = 0; k < 9; k++) f[idx * 9 + k] = feq(k, 1.0, ux[idx], 0);
+            }
+          }
+        }
+        initParticles();
+        for (let s = 0; s < 14; s++) stepLBM();
+      }
+
+      function initParticles() {
+        particles = [];
+        for (let i = 0; i < 62; i++) {
+          particles.push(spawnParticle(Math.random() * (NX - 4)));
+        }
+      }
+
+      function spawnParticle(xStart = 1.2) {
+        const half = vesselHalfHeightAt(Math.min(NX - 1, Math.max(0, xStart)));
+        const y = (NY - 1) / 2 + (Math.random() * 2 - 1) * (half * 0.84);
+        return { x: xStart, y, trail: [{ x: xStart, y }], age: 0 };
+      }
+
+      function stepLBM() {
+        const uInMax = 0.072;
+        const omega = 1.48;
+        const cy = (NY - 1) / 2;
+        const hIn = vesselHalfHeightAt(0);
+
+        // Collision + macro
+        for (let y = 0; y < NY; y++) {
+          for (let x = 0; x < NX; x++) {
+            const idx = y * NX + x;
+            if (solid[idx]) continue;
+            const base = idx * 9;
+            let r = 0, vx = 0, vy = 0;
+            for (let k = 0; k < 9; k++) {
+              const fk = f[base + k];
+              r += fk;
+              vx += fk * CX[k];
+              vy += fk * CY[k];
+            }
+            if (r > 0) { vx /= r; vy /= r; }
+
+            // Velocity inlet at left (x = 0,1)
+            if (x <= 1) {
+              const dy = (y - cy) / hIn;
+              const prof = Math.max(0, 1 - dy * dy);
+              vx = uInMax * prof;
+              vy = 0;
+              r = 1.02;
+              for (let k = 0; k < 9; k++) f[base + k] = feq(k, r, vx, vy);
+            } else if (x >= NX - 2) {
+              // Constant-pressure relaxation outlet on the right to avoid back-reflection stalling
+              r = 0.992;
+              const prevVx = ux[y * NX + (NX - 3)] || vx;
+              vx = Math.max(0.005, prevVx);
+              vy = 0;
+              for (let k = 0; k < 9; k++) f[base + k] = feq(k, r, vx, vy);
+            } else {
+              for (let k = 0; k < 9; k++) {
+                f[base + k] += omega * (feq(k, r, vx, vy) - f[base + k]);
+              }
+            }
+            rho[idx] = r;
+            ux[idx] = vx;
+            uy[idx] = vy;
+          }
+        }
+
+        // Streaming + bounce-back
+        for (let y = 0; y < NY; y++) {
+          for (let x = 0; x < NX; x++) {
+            const idx = y * NX + x;
+            if (solid[idx]) continue;
+            const base = idx * 9;
+            for (let k = 0; k < 9; k++) {
+              const nx = x + CX[k];
+              const ny = y + CY[k];
+              if (nx >= 0 && nx < NX && ny >= 0 && ny < NY) {
+                const nIdx = ny * NX + nx;
+                if (solid[nIdx]) {
+                  fNext[base + OPP[k]] = f[base + k];
+                } else {
+                  fNext[nIdx * 9 + k] = f[base + k];
+                }
+              }
+            }
+          }
+        }
+
+        const tmp = f; f = fNext; fNext = tmp;
+      }
+
+      function sampleVel(x, y) {
+        const cx0 = Math.max(0, Math.min(NX - 2, Math.floor(x)));
+        const cy0 = Math.max(0, Math.min(NY - 2, Math.floor(y)));
+        const tx = Math.max(0, Math.min(1, x - cx0));
+        const ty = Math.max(0, Math.min(1, y - cy0));
+
+        const i00 = cy0 * NX + cx0;
+        const i10 = i00 + 1;
+        const i01 = i00 + NX;
+        const i11 = i01 + 1;
+
+        const vx = (1-tx)*(1-ty)*ux[i00] + tx*(1-ty)*ux[i10] + (1-tx)*ty*ux[i01] + tx*ty*ux[i11];
+        const vy = (1-tx)*(1-ty)*uy[i00] + tx*(1-ty)*uy[i10] + (1-tx)*ty*uy[i01] + tx*ty*uy[i11];
+        return [vx, vy];
+      }
+
+      function updateParticles() {
+        const dt = 7.2;
+        for (let i = 0; i < particles.length; i++) {
+          const p = particles[i];
+          // RK2 midpoint streamline integration
+          const [v1x, v1y] = sampleVel(p.x, p.y);
+          const mx = p.x + 0.5 * dt * v1x;
+          const my = p.y + 0.5 * dt * v1y;
+          const [v2x, v2y] = sampleVel(mx, my);
+          p.x += dt * v2x;
+          p.y += dt * v2y;
+          p.age++;
+
+          const half = vesselHalfHeightAt(Math.min(NX - 1, Math.max(0, p.x)));
+          const outOfWall = Math.abs(p.y - (NY - 1) / 2) > half - 0.5;
+          if (p.x >= NX - 2.5 || p.x < 0.2 || outOfWall || p.age > 260 || (Math.abs(v2x) + Math.abs(v2y) < 0.002)) {
+            particles[i] = spawnParticle(1.2);
+          } else {
+            p.trail.push({ x: p.x, y: p.y });
+            if (p.trail.length > 10) p.trail.shift();
+          }
+        }
+      }
+
+      function colorRamp(t) {
+        t = Math.max(0, Math.min(1, t));
+        const stops = [
+          [0.00, [11, 30, 76]],
+          [0.22, [2, 132, 199]],
+          [0.42, [20, 184, 166]],
+          [0.62, [132, 204, 22]],
+          [0.76, [250, 204, 21]],
+          [0.88, [249, 115, 22]],
+          [1.00, [239, 68, 68]]
+        ];
+        for (let i = 0; i < stops.length - 1; i++) {
+          const [t0, c0] = stops[i];
+          const [t1, c1] = stops[i + 1];
+          if (t >= t0 && t <= t1) {
+            const k = (t - t0) / (t1 - t0);
+            return [
+              Math.round(c0[0] + (c1[0] - c0[0]) * k),
+              Math.round(c0[1] + (c1[1] - c0[1]) * k),
+              Math.round(c0[2] + (c1[2] - c0[2]) * k)
+            ];
+          }
+        }
+        return [239, 68, 68];
+      }
+
+      function drawCFD() {
+        const m = computeMetrics();
+        const uInPhys = Math.max(8, m.rawVPre);
+        const velFactor = uInPhys / 0.072; // lattice -> cm/s
+
+        const mags = [];
+        for (let i = 0; i < N; i++) {
+          if (solid[i]) continue;
+          const sp = Math.hypot(ux[i], uy[i]) * velFactor;
+          mags.push(sp);
+        }
+        mags.sort((a, b) => a - b);
+        const p98 = mags.length ? mags[Math.floor(mags.length * 0.98)] : 40;
+        const fieldPeak = Math.max(p98, m.vPost * 0.95);
+        state.fieldPeakCmS = fieldPeak;
+        $('badgePeak').textContent = `場峰值: ${fieldPeak.toFixed(1)} cm/s`;
+
+        const maxScale = state.autoScale ? Math.max(30, p98 * 1.08) : 160;
+        const lbls = $('colorbarLabels').children;
+        if (state.vizMode === 'vorticity') {
+          lbls[0].textContent = '負渦度 (順時針)';
+          lbls[1].textContent = '';
+          lbls[2].textContent = '0 (層流)';
+          lbls[3].textContent = '';
+          lbls[4].textContent = '正渦度 (逆時針)';
+        } else if (state.autoScale) {
+          lbls[0].textContent = '0';
+          lbls[1].textContent = `${(maxScale * 0.25).toFixed(0)}`;
+          lbls[2].textContent = `${(maxScale * 0.50).toFixed(0)}`;
+          lbls[3].textContent = `${(maxScale * 0.75).toFixed(0)}`;
+          lbls[4].textContent = `≥${maxScale.toFixed(0)} cm/s`;
+        } else {
+          lbls[0].textContent = '0';
+          lbls[1].textContent = '16';
+          lbls[2].textContent = '40';
+          lbls[3].textContent = '125';
+          lbls[4].textContent = '≥160 cm/s';
+        }
+
+        const data = fieldImg.data;
+        for (let y = 0; y < NY; y++) {
+          for (let x = 0; x < NX; x++) {
+            const idx = y * NX + x;
+            const p = idx * 4;
+            if (solid[idx]) {
+              data[p] = 7; data[p+1] = 15; data[p+2] = 24; data[p+3] = 255;
+            } else if (state.vizMode === 'vorticity' && x > 0 && x < NX - 1 && y > 0 && y < NY - 1) {
+              const dvydx = uy[idx + 1] - uy[idx - 1];
+              const dvxdy = ux[idx + NX] - ux[idx - NX];
+              const vort = (dvydx - dvxdy) * 8.5;
+              const t = Math.max(0, Math.min(1, 0.5 + vort));
+              const [r, g, b] = colorRamp(t);
+              data[p] = r; data[p+1] = g; data[p+2] = b; data[p+3] = 255;
+            } else {
+              const sp = Math.hypot(ux[idx], uy[idx]) * velFactor;
+              const [r, g, b] = colorRamp(sp / maxScale);
+              data[p] = r; data[p+1] = g; data[p+2] = b; data[p+3] = 255;
+            }
+          }
+        }
+        fieldCtx.putImageData(fieldImg, 0, 0);
+
+        const Wc = canvas.width;
+        const Hc = canvas.height;
+        ctx.clearRect(0, 0, Wc, Hc);
+        ctx.imageSmoothingEnabled = true;
+        ctx.drawImage(fieldCanvas, 0, 0, Wc, Hc);
+
+        // Draw vessel wall outline
+        const sx = Wc / (NX - 1);
+        const sy = Hc / (NY - 1);
+        const cy = (NY - 1) / 2;
+        ctx.strokeStyle = 'rgba(186, 230, 253, 0.55)';
+        ctx.lineWidth = 2;
+        for (const sign of [-1, 1]) {
+          ctx.beginPath();
+          for (let x = 0; x < NX; x++) {
+            const y = (cy + sign * vesselHalfHeightAt(x)) * sy;
+            if (x === 0) ctx.moveTo(x * sx, y);
+            else ctx.lineTo(x * sx, y);
+          }
+          ctx.stroke();
+        }
+
+        // Anastomosis suture line
+        ctx.save();
+        ctx.setLineDash([7, 6]);
+        ctx.strokeStyle = 'rgba(251, 191, 36, 0.82)';
+        ctx.lineWidth = 2;
+        ctx.beginPath();
+        ctx.moveTo(Wc * 0.5, 0);
+        ctx.lineTo(Wc * 0.5, Hc);
+        ctx.stroke();
+        ctx.restore();
+
+        // Draw streamline particles
+        if (state.showParticles) {
+          ctx.lineCap = 'round';
+          for (const p of particles) {
+            if (p.trail.length < 2) continue;
+            ctx.beginPath();
+            for (let i = 0; i < p.trail.length; i++) {
+              const px = p.trail[i].x * sx;
+              const py = p.trail[i].y * sy;
+              if (i === 0) ctx.moveTo(px, py);
+              else ctx.lineTo(px, py);
+            }
+            ctx.strokeStyle = 'rgba(255, 255, 255, 0.72)';
+            ctx.lineWidth = 1.8;
+            ctx.stroke();
+
+            const last = p.trail[p.trail.length - 1];
+            const prev = p.trail[p.trail.length - 2];
+            const ang = Math.atan2((last.y - prev.y) * sy, (last.x - prev.x) * sx);
+            const lx = last.x * sx;
+            const ly = last.y * sy;
+            ctx.fillStyle = '#ffffff';
+            ctx.beginPath();
+            ctx.moveTo(lx + Math.cos(ang) * 4.5, ly + Math.sin(ang) * 4.5);
+            ctx.lineTo(lx + Math.cos(ang + 2.4) * 3.8, ly + Math.sin(ang + 2.4) * 3.8);
+            ctx.lineTo(lx + Math.cos(ang - 2.4) * 3.8, ly + Math.sin(ang - 2.4) * 3.8);
+            ctx.closePath();
+            ctx.fill();
+          }
+        }
+      }
+
+      function tick() {
+        if (!state.paused && !$('viewSimulator').classList.contains('hidden')) {
+          for (let i = 0; i < 3; i++) stepLBM();
+          updateParticles();
+          drawCFD();
+        }
+        rafId = requestAnimationFrame(tick);
+      }
+
+      function ensureSimRunning() {
+        if (rafId === null) {
+          resetFlowField();
+          drawCFD();
+          rafId = requestAnimationFrame(tick);
+        }
+      }
+
+      // --- Annotated Snapshot Generator (PNG data URL) ---
+      function captureSnapshotDataUrl(meta = {}) {
+        drawCFD();
+        const m = computeMetrics();
+        const out = document.createElement('canvas');
+        out.width = 1000;
+        out.height = 410;
+        const c = out.getContext('2d');
+
+        c.fillStyle = '#07111a';
+        c.fillRect(0, 0, out.width, out.height);
+
+        // Header bar
+        c.fillStyle = '#0d1b28';
+        c.fillRect(0, 0, out.width, 52);
+        c.fillStyle = '#18c3b8';
+        c.font = 'bold 17px sans-serif';
+        const mrnTxt = meta.mrn ? `病歷號: ${meta.mrn}` : '未填病歷號';
+        const opTxt = meta.opType ? ` · ${meta.opType}` : '';
+        c.fillText(`肝門靜脈血流 CFD 截圖  |  ${mrnTxt}${opTxt}`, 18, 32);
+
+        c.fillStyle = '#93acc2';
+        c.font = '13px monospace';
+        const ts = new Date().toLocaleString('zh-TW', { hour12: false });
+        c.textAlign = 'right';
+        c.fillText(ts, out.width - 18, 31);
+        c.textAlign = 'left';
+
+        // CFD canvas
+        c.drawImage(canvas, 0, 52, 1000, 300);
+
+        // Footer summary strip
+        c.fillStyle = '#0d1b28';
+        c.fillRect(0, 352, out.width, 58);
+        c.fillStyle = '#eaf3fa';
+        c.font = '14px monospace';
+        c.fillText(
+          `d_pre: ${m.dPre.toFixed(1)}mm | d_anast: ${m.dAnast.toFixed(1)}mm | d_post: ${m.dPost.toFixed(1)}mm | v_pre: ${m.rawVPre.toFixed(1)}cm/s | v_post: ${m.vPost.toFixed(1)}cm/s`,
+          18, 376
+        );
+        c.fillStyle = m.statusKey === 'danger' ? '#fca5a5' : (m.statusKey === 'warn' ? '#fde68a' : '#86efac');
+        c.font = 'bold 14px sans-serif';
+        c.fillText(
+          `Q: ${m.Q.toFixed(0)} mL/min | Q/100g: ${m.Q100.toFixed(1)} | VR: ${m.VR.toFixed(2)}:1 | ΔP: ${m.dP.toFixed(2)} mmHg | Re ≈ ${Math.round(m.Re)} | ${m.statusTitle}`,
+          18, 398
+        );
+
+        return out.toDataURL('image/png');
+      }
+
+      // --- Controls Binding ---
+      function bindSliderPair(numId, rangeId, key, rebuild = false) {
+        const numEl = $(numId);
+        const rngEl = $(rangeId);
+        const onChange = (val) => {
+          const parsed = Number(val);
+          if (!Number.isFinite(parsed)) return;
+          state[key] = parsed;
+          numEl.value = String(parsed);
+          rngEl.value = String(parsed);
+          if (rebuild) rebuildGeometry();
+          renderMetricsUI();
+          drawCFD();
+        };
+        numEl.addEventListener('input', () => onChange(numEl.value));
+        rngEl.addEventListener('input', () => onChange(rngEl.value));
+      }
+
+      bindSliderPair('dPre', 'rangeDPre', 'dPre', true);
+      bindSliderPair('dAnast', 'rangeDAnast', 'dAnast', true);
+      bindSliderPair('dPost', 'rangeDPost', 'dPost', true);
+      bindSliderPair('graftWeight', 'rangeGraft', 'graftWeight', false);
+      bindSliderPair('vPre', 'rangeVPre', 'vPre', false);
+      bindSliderPair('vPost', 'rangeVPost', 'vPost', false);
+
+      document.querySelectorAll('.preset-btn').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          const key = btn.dataset.preset;
+          const p = PRESETS[key];
+          if (!p) return;
+          state.preset = key;
+          document.querySelectorAll('.preset-btn').forEach((b) => b.classList.toggle('active', b === btn));
+          state.dPre = p.dPre; $('dPre').value = $('rangeDPre').value = String(p.dPre);
+          state.dAnast = p.dAnast; $('dAnast').value = $('rangeDAnast').value = String(p.dAnast);
+          state.dPost = p.dPost; $('dPost').value = $('rangeDPost').value = String(p.dPost);
+          state.vPre = p.vPre; $('vPre').value = $('rangeVPre').value = String(p.vPre);
+          state.vPost = p.vPost; $('vPost').value = $('rangeVPost').value = String(p.vPost);
+          state.graftWeight = p.graftWeight; $('graftWeight').value = $('rangeGraft').value = String(p.graftWeight);
+          if (!$('pOpType').value || $('pMrn').value === '') $('pOpType').value = p.opType;
+          resetFlowField();
+          renderMetricsUI();
+          drawCFD();
+        });
+      });
+
+      $('btnModeVel').addEventListener('click', () => {
+        state.vizMode = 'velocity';
+        $('btnModeVel').classList.add('active');
+        $('btnModeVort').classList.remove('active');
+        drawCFD();
+      });
+      $('btnModeVort').addEventListener('click', () => {
+        state.vizMode = 'vorticity';
+        $('btnModeVort').classList.add('active');
+        $('btnModeVel').classList.remove('active');
+        drawCFD();
+      });
+      $('btnParticles').addEventListener('click', () => {
+        state.showParticles = !state.showParticles;
+        $('btnParticles').classList.toggle('active', state.showParticles);
+        $('btnParticles').textContent = state.showParticles ? '流線粒子：開' : '流線粒子：關';
+        drawCFD();
+      });
+      $('btnAutoScale').addEventListener('click', () => {
+        state.autoScale = !state.autoScale;
+        $('btnAutoScale').classList.toggle('active', state.autoScale);
+        $('btnAutoScale').textContent = state.autoScale ? '自動色階：開' : '固定色階：臨床';
+        drawCFD();
+      });
+      $('btnPause').addEventListener('click', () => {
+        state.paused = !state.paused;
+        $('btnPause').textContent = state.paused ? '繼續' : '暫停';
+      });
+      $('btnResetSim').addEventListener('click', () => {
+        resetFlowField();
+        drawCFD();
+      });
+      $('btnQuickSnap').addEventListener('click', () => {
+        const mrn = $('pMrn').value.trim();
+        const url = captureSnapshotDataUrl({ mrn, opType: $('pOpType').value });
+        fetch(url).then((r) => r.blob()).then((b) => {
+          downloadBlob(b, `${sanitizeFilename(mrn || 'pv_flow')}_${todayISO()}_flow.png`);
+        });
+      });
+
+      $('btnCalcIndep').addEventListener('click', () => {
+        state.calcMode = 'independent';
+        $('btnCalcIndep').classList.add('active');
+        $('btnCalcConserv').classList.remove('active');
+        $('vPost').disabled = $('rangeVPost').disabled = false;
+        renderMetricsUI();
+      });
+      $('btnCalcConserv').addEventListener('click', () => {
+        state.calcMode = 'conservation';
+        $('btnCalcConserv').classList.add('active');
+        $('btnCalcIndep').classList.remove('active');
+        $('vPost').disabled = $('rangeVPost').disabled = true;
+        renderMetricsUI();
+      });
+      $('btnVelMean').addEventListener('click', () => {
+        state.velMode = 'mean';
+        $('btnVelMean').classList.add('active');
+        $('btnVelTamv').classList.remove('active');
+        $('lblVPreTitle').textContent = '吻合前流速 v_pre (cm/s)';
+        renderMetricsUI();
+      });
+      $('btnVelTamv').addEventListener('click', () => {
+        state.velMode = 'tamv';
+        $('btnVelTamv').classList.add('active');
+        $('btnVelMean').classList.remove('active');
+        $('lblVPreTitle').textContent = '吻合前 TAMv (cm/s, ×0.57)';
+        renderMetricsUI();
+      });
+
+      // Auto-calc POD when dates change
+      function maybeCalcPod() {
+        const op = $('pOpDate').value;
+        const ms = $('pMeasureDate').value;
+        if (op && ms) {
+          const diff = Math.round((new Date(ms) - new Date(op)) / 86400000);
+          if (Number.isFinite(diff) && diff >= 0) $('pPod').value = `POD ${diff}`;
+        }
+      }
+      $('pOpDate').addEventListener('change', maybeCalcPod);
+      $('pMeasureDate').addEventListener('change', maybeCalcPod);
+
+      function buildRecordObject() {
+        const m = computeMetrics();
+        const mrn = $('pMrn').value.trim();
+        const sex = $('pSex').value;
+        const age = $('pAge').value;
+        const opDate = $('pOpDate').value;
+        const opType = $('pOpType').value;
+        const snapshot = captureSnapshotDataUrl({ mrn, opType });
+
+        return {
+          id: `pv_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`,
+          savedAt: new Date().toISOString(),
+          mrn,
+          sex,
+          age: age ? Number(age) : null,
+          opDate,
+          opType,
+          measureDate: $('pMeasureDate').value || todayISO(),
+          pod: $('pPod').value.trim(),
+          operator: $('pOperator').value.trim(),
+          clinicalFinding: $('pClinicalFinding').value.trim(),
+          extraFields: $('pExtraFields').value.trim(),
+          notes: $('pNotes').value.trim(),
+          calcMode: state.calcMode,
+          velMode: state.velMode,
+          hemo: {
+            dPre: m.dPre,
+            dAnast: m.dAnast,
+            dPost: m.dPost,
+            graftWeight: m.graftWeight,
+            vPre: m.rawVPre,
+            vMeanPre: Number(m.vMeanPre.toFixed(2)),
+            vPost: Number(m.vPost.toFixed(2)),
+            Q: Number(m.Q.toFixed(1)),
+            Q100: Number(m.Q100.toFixed(1)),
+            VR: Number(m.VR.toFixed(2)),
+            dP: Number(m.dP.toFixed(2)),
+            Re: Math.round(m.Re),
+            fieldPeakCmS: Number(state.fieldPeakCmS.toFixed(1)),
+            statusKey: m.statusKey,
+            statusTitle: m.statusTitle,
+            isPvs: m.isPvs,
+            isHypo: m.isHypo,
+            isSfss: m.isSfss
+          },
+          snapshotDataUrl: snapshot
+        };
+      }
+
+      async function pushToDriveIfConfigured(record) {
+        const gasUrl = localStorage.getItem(STORAGE_GAS_URL);
+        if (!gasUrl) return;
+        try {
+          const res = await fetch(gasUrl, {
+            method: 'POST',
+            headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+            body: JSON.stringify(record)
+          });
+          if (res.ok) {
+            showToast(`已同步至雲端資料夾「AI病人整理」(${record.mrn})`);
+          } else {
+            showToast('本機已存檔，但雲端同步失敗（請檢查 Apps Script 權限）。', true);
+          }
+        } catch {
+          showToast('本機已存檔，但無法連線至 Apps Script 同步端點。', true);
+        }
+      }
+
+      $('patientForm').addEventListener('submit', async (e) => {
+        e.preventDefault();
+        if (!$('patientForm').checkValidity()) {
+          $('patientForm').reportValidity();
+          return;
+        }
+        const rec = buildRecordObject();
+        state.records.unshift(rec);
+        state.selectedId = rec.id;
+        if (saveRecordsToStorage()) {
+          updateBadge();
+          showToast(`已儲存病歷號 ${rec.mrn} 並擷取血流截圖！`);
+          await pushToDriveIfConfigured(rec);
+          switchView('patients');
+        }
+      });
+
+      $('btnExportCurrentJson').addEventListener('click', () => {
+        const rec = buildRecordObject();
+        const blob = new Blob([JSON.stringify(rec, null, 2)], { type: 'application/json' });
+        downloadBlob(blob, `${sanitizeFilename(rec.mrn || 'patient')}_${rec.measureDate}.json`);
+      });
+
+      $('btnClearForm').addEventListener('click', () => {
+        $('patientForm').reset();
+        $('pMeasureDate').value = todayISO();
+      });
+
+      // --- Records View Rendering ---
+      function matchesFilter(rec) {
+        const q = $('searchInput').value.trim().toLowerCase();
+        const fs = $('filterStatus').value;
+        if (fs === 'ok' && rec.hemo.statusKey !== 'ok') return false;
+        if (fs === 'pvs' && !rec.hemo.isPvs) return false;
+        if (fs === 'hypo' && !rec.hemo.isHypo) return false;
+        if (fs === 'sfss' && !rec.hemo.isSfss) return false;
+        if (!q) return true;
+        const hay = [
+          rec.mrn, rec.sex, rec.opDate, rec.opType, rec.pod,
+          rec.operator, rec.clinicalFinding, rec.extraFields, rec.notes,
+          rec.hemo.statusTitle
+        ].join(' ').toLowerCase();
+        return hay.includes(q);
+      }
+
+      function renderRecords() {
+        const all = state.records;
+        $('statTotal').textContent = String(all.length);
+        $('statUnique').textContent = String(new Set(all.map((r) => r.mrn)).size);
+        $('statNormal').textContent = String(all.filter((r) => r.hemo.statusKey === 'ok').length);
+        $('statPvs').textContent = String(all.filter((r) => r.hemo.isPvs).length);
+        $('statPerf').textContent = String(all.filter((r) => r.hemo.isHypo || r.hemo.isSfss).length);
+
+        const sort = $('sortOrder').value;
+        const filtered = all.filter(matchesFilter).slice().sort((a, b) => {
+          if (sort === 'oldest') return a.savedAt.localeCompare(b.savedAt);
+          if (sort === 'mrn') return a.mrn.localeCompare(b.mrn, 'zh-Hant');
+          return b.savedAt.localeCompare(a.savedAt);
+        });
+
+        const listEl = $('patientList');
+        listEl.textContent = '';
+
+        if (!filtered.length) {
+          const empty = document.createElement('div');
+          empty.className = 'empty-state';
+          empty.textContent = all.length ? '沒有符合篩選條件的病人紀錄。' : '目前尚無存檔紀錄。';
+          listEl.appendChild(empty);
+          renderDetail(null);
+          return;
+        }
+
+        if (!filtered.some((r) => r.id === state.selectedId)) {
+          state.selectedId = filtered[0].id;
+        }
+
+        for (const r of filtered) {
+          const btn = document.createElement('button');
+          btn.type = 'button';
+          btn.className = 'patient-item' + (r.id === state.selectedId ? ' active' : '');
+          btn.addEventListener('click', () => {
+            state.selectedId = r.id;
+            renderRecords();
+          });
+
+          const top = document.createElement('div');
+          top.className = 'patient-item-top';
+          const mrn = document.createElement('span');
+          mrn.className = 'mrn';
+          mrn.textContent = `MRN ${r.mrn}`;
+          const pill = document.createElement('span');
+          pill.className = `pill ${r.hemo.statusKey}`;
+          pill.textContent = r.hemo.isPvs ? 'PVS' : r.hemo.isSfss ? 'SFSS' : r.hemo.isHypo ? '低灌流' : '正常';
+          top.append(mrn, pill);
+
+          const meta = document.createElement('div');
+          meta.className = 'patient-meta';
+          meta.textContent = `${r.sex || '-'} · ${r.age ?? '-'}歲 · ${r.opDate || '-'} · ${r.opType || '-'}`;
+
+          const sub = document.createElement('div');
+          sub.className = 'patient-meta';
+          sub.style.marginTop = '4px';
+          sub.style.fontFamily = 'var(--mono)';
+          sub.textContent = `Q/100g: ${r.hemo.Q100} | VR: ${r.hemo.VR}:1 | v_post: ${r.hemo.vPost}`;
+
+          btn.append(top, meta, sub);
+          listEl.appendChild(btn);
+        }
+
+        const sel = filtered.find((r) => r.id === state.selectedId) || null;
+        renderDetail(sel);
+      }
+
+      function addInfoBox(parent, key, value) {
+        const box = document.createElement('div');
+        box.className = 'info-box';
+        const k = document.createElement('div'); k.className = 'k'; k.textContent = key;
+        const v = document.createElement('div'); v.className = 'v'; v.textContent = value || '—';
+        box.append(k, v);
+        parent.appendChild(box);
+      }
+
+      function renderDetail(r) {
+        const host = $('patientDetail');
+        host.textContent = '';
+        if (!r) {
+          const empty = document.createElement('div');
+          empty.className = 'empty-state';
+          empty.textContent = '請從左側清單點選病人以檢視詳細資料與單次血流截圖。';
+          host.appendChild(empty);
+          return;
+        }
+
+        const header = document.createElement('div');
+        header.className = 'card-title';
+        header.style.flexWrap = 'wrap';
+        const title = document.createElement('div');
+        title.textContent = `病歷號 ${r.mrn} · ${r.opType}`;
+        const pill = document.createElement('span');
+        pill.className = `pill ${r.hemo.statusKey}`;
+        pill.textContent = r.hemo.statusTitle;
+        header.append(title, pill);
+        host.appendChild(header);
+
+        const infoGrid = document.createElement('div');
+        infoGrid.className = 'detail-grid';
+        addInfoBox(infoGrid, '病歷號', r.mrn);
+        addInfoBox(infoGrid, '性別 / 年紀', `${r.sex || '-'} / ${r.age ?? '-'} 歲`);
+        addInfoBox(infoGrid, '手術日期', r.opDate);
+        addInfoBox(infoGrid, '手術方式', r.opType);
+        addInfoBox(infoGrid, '量測日期 / POD', `${r.measureDate || '-'} ${r.pod ? '(' + r.pod + ')' : ''}`);
+        addInfoBox(infoGrid, '紀錄者 / 醫師', r.operator);
+        addInfoBox(infoGrid, '臨床症狀 / 標籤', r.clinicalFinding);
+        addInfoBox(infoGrid, '存檔時間', new Date(r.savedAt).toLocaleString('zh-TW', { hour12: false }));
+        host.appendChild(infoGrid);
+
+        const hemoTitle = document.createElement('h3');
+        hemoTitle.style.cssText = 'margin:12px 0 6px;font-size:0.9rem;color:#93acc2';
+        hemoTitle.textContent = '血液流速與血管大小摘要';
+        host.appendChild(hemoTitle);
+
+        const hemoGrid = document.createElement('div');
+        hemoGrid.className = 'detail-grid';
+        addInfoBox(hemoGrid, '直徑 (Pre / Anast / Post)', `${r.hemo.dPre} / ${r.hemo.dAnast} / ${r.hemo.dPost} mm`);
+        addInfoBox(hemoGrid, '流速 (v_pre / v_post)', `${r.hemo.vPre} / ${r.hemo.vPost} cm/s`);
+        addInfoBox(hemoGrid, '血流量 Q / 肝重', `${r.hemo.Q} mL/min (${r.hemo.graftWeight} g)`);
+        addInfoBox(hemoGrid, '每百克灌流量 Q/100g', `${r.hemo.Q100} mL/min/100g`);
+        addInfoBox(hemoGrid, '流速比 VR', `${r.hemo.VR}:1`);
+        addInfoBox(hemoGrid, '簡化白努利壓差 ΔP', `${r.hemo.dP} mmHg`);
+        addInfoBox(hemoGrid, '雷諾數 Re', `≈ ${r.hemo.Re}`);
+        addInfoBox(hemoGrid, '場峰值流速', `${r.hemo.fieldPeakCmS} cm/s`);
+        host.appendChild(hemoGrid);
+
+        if (r.extraFields) {
+          const ex = document.createElement('div');
+          ex.className = 'info-box';
+          ex.style.marginTop = '8px';
+          const k = document.createElement('div'); k.className = 'k'; k.textContent = '其他輸入欄位';
+          const v = document.createElement('div'); v.className = 'v'; v.style.whiteSpace = 'pre-wrap'; v.textContent = r.extraFields;
+          ex.append(k, v);
+          host.appendChild(ex);
+        }
+        if (r.notes) {
+          const nt = document.createElement('div');
+          nt.className = 'info-box';
+          nt.style.marginTop = '8px';
+          const k = document.createElement('div'); k.className = 'k'; k.textContent = '臨床備註 / 處置建議';
+          const v = document.createElement('div'); v.className = 'v'; v.style.whiteSpace = 'pre-wrap'; v.textContent = r.notes;
+          nt.append(k, v);
+          host.appendChild(nt);
+        }
+
+        if (r.snapshotDataUrl) {
+          const st = document.createElement('h3');
+          st.style.cssText = 'margin:14px 0 4px;font-size:0.9rem;color:#93acc2';
+          st.textContent = '單次血液流速圖截圖';
+          host.appendChild(st);
+          const img = document.createElement('img');
+          img.className = 'detail-snapshot';
+          img.src = r.snapshotDataUrl;
+          img.alt = `病歷號 ${r.mrn} 肝門靜脈血流速度熱圖截圖`;
+          host.appendChild(img);
+        }
+
+        const actions = document.createElement('div');
+        actions.className = 'form-actions';
+
+        const bLoad = document.createElement('button');
+        bLoad.type = 'button'; bLoad.className = 'btn btn-sm btn-primary'; bLoad.textContent = '載入回模擬器';
+        bLoad.addEventListener('click', () => loadRecordIntoSimulator(r));
+
+        const bJson = document.createElement('button');
+        bJson.type = 'button'; bJson.className = 'btn btn-sm'; bJson.textContent = '匯出此筆 JSON';
+        bJson.addEventListener('click', () => {
+          downloadBlob(new Blob([JSON.stringify(r, null, 2)], { type: 'application/json' }), `${sanitizeFilename(r.mrn)}_${r.measureDate}.json`);
+        });
+
+        const bPng = document.createElement('button');
+        bPng.type = 'button'; bPng.className = 'btn btn-sm'; bPng.textContent = '下載截圖 PNG';
+        bPng.addEventListener('click', () => {
+          if (!r.snapshotDataUrl) return;
+          fetch(r.snapshotDataUrl).then((res) => res.blob()).then((b) => {
+            downloadBlob(b, `${sanitizeFilename(r.mrn)}_${r.measureDate}_flow.png`);
+          });
+        });
+
+        const bCopy = document.createElement('button');
+        bCopy.type = 'button'; bCopy.className = 'btn btn-sm'; bCopy.textContent = '複製文字摘要';
+        bCopy.addEventListener('click', async () => {
+          const text = [
+            `病歷號: ${r.mrn} (${r.sex || '-'}/${r.age ?? '-'}歲)`,
+            `手術日期: ${r.opDate} | 手術方式: ${r.opType} | 量測: ${r.measureDate} ${r.pod || ''}`,
+            `直徑 (Pre/Anast/Post): ${r.hemo.dPre}/${r.hemo.dAnast}/${r.hemo.dPost} mm`,
+            `流速 (v_pre/v_post): ${r.hemo.vPre}/${r.hemo.vPost} cm/s | VR: ${r.hemo.VR}:1`,
+            `流量 Q: ${r.hemo.Q} mL/min | Q/100g: ${r.hemo.Q100} mL/min/100g | ΔP: ${r.hemo.dP} mmHg | Re≈${r.hemo.Re}`,
+            `判讀: ${r.hemo.statusTitle}`,
+            r.extraFields ? `其他: ${r.extraFields}` : '',
+            r.notes ? `備註: ${r.notes}` : ''
+          ].filter(Boolean).join('\n');
+          await navigator.clipboard.writeText(text);
+          showToast('已複製病人文字摘要到剪貼簿！');
+        });
+
+        const bDel = document.createElement('button');
+        bDel.type = 'button'; bDel.className = 'btn btn-sm btn-danger'; bDel.textContent = '刪除此筆';
+        bDel.addEventListener('click', () => {
+          if (!confirm(`確定刪除病歷號 ${r.mrn}（${r.measureDate}）這筆紀錄？`)) return;
+          state.records = state.records.filter((x) => x.id !== r.id);
+          saveRecordsToStorage();
+          updateBadge();
+          renderRecords();
+          showToast('已刪除紀錄。');
+        });
+
+        actions.append(bLoad, bJson, bPng, bCopy, bDel);
+        host.appendChild(actions);
+      }
+
+      function loadRecordIntoSimulator(r) {
+        state.dPre = r.hemo.dPre; $('dPre').value = $('rangeDPre').value = String(r.hemo.dPre);
+        state.dAnast = r.hemo.dAnast; $('dAnast').value = $('rangeDAnast').value = String(r.hemo.dAnast);
+        state.dPost = r.hemo.dPost; $('dPost').value = $('rangeDPost').value = String(r.hemo.dPost);
+        state.vPre = r.hemo.vPre; $('vPre').value = $('rangeVPre').value = String(r.hemo.vPre);
+        state.vPost = r.hemo.vPost; $('vPost').value = $('rangeVPost').value = String(r.hemo.vPost);
+        state.graftWeight = r.hemo.graftWeight; $('graftWeight').value = $('rangeGraft').value = String(r.hemo.graftWeight);
+
+        $('pMrn').value = r.mrn || '';
+        $('pSex').value = r.sex || '';
+        $('pAge').value = r.age ?? '';
+        $('pOpDate').value = r.opDate || '';
+        $('pOpType').value = r.opType || 'DDLT 全肝移植';
+        $('pMeasureDate').value = r.measureDate || todayISO();
+        $('pPod').value = r.pod || '';
+        $('pOperator').value = r.operator || '';
+        $('pClinicalFinding').value = r.clinicalFinding || '';
+        $('pExtraFields').value = r.extraFields || '';
+        $('pNotes').value = r.notes || '';
+
+        resetFlowField();
+        renderMetricsUI();
+        drawCFD();
+        switchView('simulator');
+        showToast(`已載入病歷號 ${r.mrn} 的參數回模擬器`);
+      }
+
+      $('searchInput').addEventListener('input', renderRecords);
+      $('filterStatus').addEventListener('change', renderRecords);
+      $('sortOrder').addEventListener('change', renderRecords);
+
+      $('btnExportCsv').addEventListener('click', () => {
+        if (!state.records.length) return showToast('目前無紀錄可匯出。', true);
+        const header = ['病歷號','性別','年紀','手術日期','手術方式','量測日期','POD','d_pre(mm)','d_anast(mm)','d_post(mm)','v_pre(cm/s)','v_post(cm/s)','肝重(g)','Q(mL/min)','Q/100g','VR','ΔP(mmHg)','Re','判讀','其他欄位','備註'];
+        const rows = state.records.map((r) => [
+          r.mrn, r.sex, r.age ?? '', r.opDate, r.opType, r.measureDate, r.pod,
+          r.hemo.dPre, r.hemo.dAnast, r.hemo.dPost, r.hemo.vPre, r.hemo.vPost, r.hemo.graftWeight,
+          r.hemo.Q, r.hemo.Q100, r.hemo.VR, r.hemo.dP, r.hemo.Re, r.hemo.statusTitle,
+          r.extraFields, r.notes
+        ].map(csvCell).join(','));
+        const csv = '\uFEFF' + [header.map(csvCell).join(','), ...rows].join('\r\n');
+        downloadBlob(new Blob([csv], { type: 'text/csv;charset=utf-8' }), `AI病人整理_匯出_${todayISO()}.csv`);
+      });
+
+      $('btnExportAllJson').addEventListener('click', () => {
+        if (!state.records.length) return showToast('目前無紀錄可匯出。', true);
+        const blob = new Blob([JSON.stringify(state.records, null, 2)], { type: 'application/json' });
+        downloadBlob(blob, `AI病人整理_完整備份_${todayISO()}.json`);
+      });
+
+      $('importJsonInput').addEventListener('change', async (e) => {
+        const file = e.target.files?.[0];
+        if (!file) return;
+        try {
+          const text = await file.text();
+          const data = JSON.parse(text);
+          const arr = Array.isArray(data) ? data : [data];
+          let added = 0;
+          for (const item of arr) {
+            if (!item || !item.mrn || !item.hemo) continue;
+            if (!state.records.some((r) => r.id === item.id)) {
+              state.records.unshift(item);
+              added++;
+            }
+          }
+          saveRecordsToStorage();
+          updateBadge();
+          renderRecords();
+          showToast(`成功匯入 ${added} 筆病人紀錄！`);
+        } catch {
+          showToast('JSON 檔案格式不正確。', true);
+        } finally {
+          e.target.value = '';
+        }
+      });
+
+      // --- Drive Sync Dialog ---
+      const syncDialog = $('syncDialog');
+      $('openSyncBtn').addEventListener('click', () => {
+        $('gasUrlInput').value = localStorage.getItem(STORAGE_GAS_URL) || '';
+        syncDialog.showModal();
+      });
+      $('btnCloseSync').addEventListener('click', () => syncDialog.close());
+      $('btnSaveGasUrl').addEventListener('click', () => {
+        const url = $('gasUrlInput').value.trim();
+        if (url && !/^https:\/\/script\.google\.com\//.test(url)) {
+          showToast('請輸入有效的 Google Apps Script Web App 網址。', true);
+          return;
+        }
+        if (url) localStorage.setItem(STORAGE_GAS_URL, url);
+        else localStorage.removeItem(STORAGE_GAS_URL);
+        syncDialog.close();
+        showToast(url ? '已儲存 Drive 同步設定！' : '已清除同步設定。');
+      });
+      $('btnClearGasUrl').addEventListener('click', () => {
+        localStorage.removeItem(STORAGE_GAS_URL);
+        $('gasUrlInput').value = '';
+        showToast('已清除 Drive 同步設定。');
+      });
+
+      // --- Init ---
+      $('pMeasureDate').value = todayISO();
+      loadRecords();
+      renderMetricsUI();
+      if (sessionStorage.getItem(SESSION_KEY) === '1') {
+        unlockApp();
+      }
+    })();
+  </script>
+</body>
+</html>
